@@ -159,3 +159,87 @@ test("parses real multi-line Discord DOM ol.innerText with continuation timestam
   assert.equal(parsed[1].content, "Continuation message without repeated h3 author");
   assert.equal(parsed[2].author, "roboclaw");
 });
+
+test("strips Turkish/English new-member badges, GIF favorite chrome, unloaded-reply placeholders, and rich inline reply previews", () => {
+  const domInnerText = [
+    "14 Aralık 2026",
+    "Mesaj yüklenemedi",
+    "Vladyslav",
+    "Buralarda yeniyim, merhaba de!",
+    " — ",
+    "15:37",
+    "14 Aralık 2026 Pazartesi 15:37",
+    "Bootstrap timing report attached.",
+    "@Vladyslav",
+    "Bootstrap timing report attached.",
+    "obviyus (Ayaan)",
+    "OpenClaw Foundation",
+    " — ",
+    "15:47",
+    "14 Aralık 2026 Pazartesi 15:47",
+    "Landed! Thanks for the PR!",
+    "@obviyus (Ayaan)",
+    "Landed! Thanks for the PR! (düzenlendi)",
+    "14 Aralık 2026 Pazartesi 15:47",
+    "Vladyslav",
+    "Buralarda yeniyim, merhaba de!",
+    " — ",
+    "15:52",
+    "14 Aralık 2026 Pazartesi 15:52",
+    "Happy to keep testing this week.",
+    "1",
+    "Tepki Ekle",
+    "NewMemberEn",
+    "I'm new here, say hi!",
+    " — ",
+    "16:00",
+    "14 Aralık 2026 Pazartesi 16:00",
+    "Testing upgrade flow now.",
+    "@NewMemberEn",
+    " [CLAW], ",
+    "Sunucu Etiketi: CLAW",
+    "CLAW",
+    "Testing upgrade flow now.",
+    "obviyus (Ayaan)",
+    "OpenClaw Foundation",
+    " — ",
+    "16:05",
+    "14 Aralık 2026 Pazartesi 16:05",
+    "Favorilerine ekle",
+    "1",
+    "Tepki Ekle",
+    "Jacqueline Henriksen (Ritz)\u00a0[CLAW],\u00a0",
+    "Sunucu Etiketi: CLAW",
+    "CLAW",
+    "Clawkeeper",
+    " — ",
+    "16:10",
+    "14 Aralık 2026 Pazartesi 16:10",
+    "Add to Favorites",
+    "[",
+    "16:12",
+    "]",
+    "14 Aralık 2026 Pazartesi 16:12",
+    "Also, thank you again to @mertinGo Clawhandoff tool!"
+  ].join("\n");
+
+  const parsed = parseDiscordBrowserCapture(domInnerText, "focus-week-9");
+  assert.equal(parsed.length, 5);
+
+  assert.equal(parsed[0].author, "Vladyslav");
+  assert.equal(parsed[0].content, "Bootstrap timing report attached.");
+
+  assert.equal(parsed[1].author, "obviyus (Ayaan)");
+  assert.equal(parsed[1].replyToAuthor, "Vladyslav");
+  assert.equal(parsed[1].content, "Landed! Thanks for the PR!");
+
+  assert.equal(parsed[2].author, "Vladyslav");
+  assert.equal(parsed[2].replyToAuthor, "obviyus (Ayaan)");
+  assert.equal(parsed[2].content, "Happy to keep testing this week.");
+
+  assert.equal(parsed[3].author, "NewMemberEn");
+  assert.equal(parsed[3].content, "Testing upgrade flow now.");
+
+  assert.equal(parsed[4].author, "Jacqueline Henriksen (Ritz)");
+  assert.equal(parsed[4].content, "Also, thank you again to @mertinGo Clawhandoff tool!");
+});

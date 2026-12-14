@@ -115,27 +115,29 @@ export function parseDiscordBrowserCapture(rawText, channelKey = "browser-channe
   let current = null;
   let pendingReplyTo = null;
 
-  const flush = () => {
+  const flush = (followedByHeader = false) => {
     if (!current) return;
-    // Strip trailing inline reply-preview pair (@User on its own short line without punctuation + preview line)
-    // that Discord DOM innerText places immediately above the NEXT message's author header.
-    while (
-      current.lines.length >= 3 &&
-      /^@[A-Za-z0-9_.-]{2,32}$/u.test(current.lines[current.lines.length - 2].trim())
-    ) {
-      const targetLine = current.lines[current.lines.length - 2].trim();
-      pendingReplyTo = cleanAuthorName(targetLine.slice(1));
-      current.lines.splice(current.lines.length - 2, 2);
+    const kept = current.lines.filter((line) => {
+      const t = line.trim();
+      return !DISCORD_UI_CHROME_RE.test(t) && !isStandaloneDateLine(line) && !isBadgeOrRoleLine(t);
+    });
+    while (kept.length > 0 && !kept[kept.length - 1].trim()) {
+      kept.pop();
     }
-    const content = current.lines
-      .filter(
-        (line) =>
-          !/^(?:Görsel|Image|UYG|APP|BOT|Yanıtla|Reply|İlet|Forward|Başlık Oluştur|Create Thread|Daha Fazla|More|Tepki vermek için tıkla|Click to react|:[a-z0-9_+-]+:|\[[^\]]{1,8}\],?)$/iu.test(
-            line.trim()
-          ) &&
-          !isStandaloneDateLine(line) &&
-          !isBadgeOrRoleLine(line.trim())
-      )
+    // Strip trailing inline reply-preview pair (@User on its own short line + preview line)
+    // that Discord DOM innerText places immediately above the NEXT message's author header.
+    if (followedByHeader) {
+      while (kept.length >= 3) {
+        const targetLine = kept[kept.length - 2].trim();
+        if (targetLine.length > 48 || !INLINE_REPLY_AUTHOR_RE.test(targetLine)) break;
+        pendingReplyTo = cleanAuthorName(targetLine.slice(1));
+        kept.splice(kept.length - 2, 2);
+        while (kept.length > 0 && !kept[kept.length - 1].trim()) {
+          kept.pop();
+        }
+      }
+    }
+    const content = kept
       .join("\n")
       .replace(/\(düzenlendi\)|\(edited\)/giu, "")
       .trim();
@@ -163,7 +165,7 @@ export function parseDiscordBrowserCapture(rawText, channelKey = "browser-channe
     if (headerMatch) {
       const nextReply = pendingReplyTo;
       pendingReplyTo = null;
-      flush();
+      flush(true);
       const resolvedReply = pendingReplyTo ?? nextReply;
       pendingReplyTo = null;
       current = {
@@ -178,9 +180,15 @@ export function parseDiscordBrowserCapture(rawText, channelKey = "browser-channe
       current.lines.push(line);
     }
   }
-  flush();
+  flush(false);
   return messages;
 }
+
+const DISCORD_UI_CHROME_RE =
+  /^(?:Görsel|Image|UYG|APP|BOT|Yanıtla|Reply|İlet|Forward|Başlık Oluştur|Create Thread|Daha Fazla|More|Tepki vermek için tıkla|Click to react|Favorilerine ekle|Favorilerden kaldır|Add to Favorites|Remove from Favorites|Mesaj yüklenemedi|Message could not be loaded|Orijinal mesaj silindi|Original message was deleted|:[a-z0-9_+-]+:|\[[^\]]{1,8}\],?)$/iu;
+
+const INLINE_REPLY_AUTHOR_RE =
+  /^@[\p{L}\p{N}_.-]+(?:[\s()[\]-]+[\p{L}\p{N}_.-]+){0,4}\)?$/u;
 
 function isStandaloneDateLine(line) {
   const t = String(line ?? "").trim();
@@ -193,7 +201,7 @@ function isStandaloneDateLine(line) {
 function isBadgeOrRoleLine(trimmed) {
   return (
     /^(?:Sunucu Etiketi|Server Tag):/iu.test(trimmed) ||
-    /^(?:CLAW|EM—|OpenClaw Foundation|Clawkeeper|Clawtributors|Shell Society|Crustaceans|Doğrulanmış Uygulama|DOĞRULANMIŞ UYGULAMA|DOĞRULANMIŞ|Verified App|VERIFIED APP|UYG|APP|BOT)$/iu.test(
+    /^(?:CLAW|EM—|OpenClaw Foundation|Clawkeeper|Clawtributors|Shell Society|Crustaceans|Buralarda yeniyim, merhaba de!|I'm new here, say hi!|New here, say hi!|Doğrulanmış Uygulama|DOĞRULANMIŞ UYGULAMA|DOĞRULANMIŞ|Verified App|VERIFIED APP|UYG|APP|BOT)$/iu.test(
       trimmed
     ) ||
     /^\[[^\]]{1,12}\],?$/.test(trimmed)
